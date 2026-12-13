@@ -896,10 +896,6 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
         <input type="number" id="d-san" placeholder="ej: 10.62" step="0.01" />
       </div>
       <div class="datos-field">
-        <label>IAG (€/acción)</label>
-        <input type="number" id="d-iag" placeholder="ej: 4.58" step="0.01" />
-      </div>
-      <div class="datos-field">
         <label>TSM · Taiwan Semi. (USD/acción)</label>
         <input type="number" id="d-tsm" placeholder="ej: 426.37" step="0.01" />
       </div>
@@ -1285,6 +1281,11 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
     <div id="bol-sim"></div>
   </div>
 
+  <div class="chart-card" style="margin-bottom:16px" id="bol-ventas-card">
+    <div class="chart-title">Ventas realizadas</div>
+    <div id="bol-ventas"></div>
+  </div>
+
   <div class="chart-card" style="margin-bottom:16px">
     <div class="chart-title">Evolución de la inversión</div>
     <div id="bol-evol-wrap"></div>
@@ -1622,7 +1623,7 @@ const BASE = {
   inmuebles:  { inv: 163230,    act: 206704   },
   bbva:       { inv: 21247.53,  act: 23167.68 },
   indexa:     { inv: 13850,     act: 15191.68 },
-  bolsa:      { inv: 14574.80,  act: 15449.04 },
+  bolsa:      { inv: 13167.80,  act: 14042.04 },
   urbanitae:  { inv: 5500,      act: 5801.77  },
   myinvestor: { inv: 3011.6,    act: 3214.69  },
 };
@@ -2154,6 +2155,7 @@ function rentAnualFor(k) {
     nota = 'Solo con dinero de fecha real conocida (compras base con fecha + aportaciones).';
   } else if (k === 'bolsa' && typeof BOLSA_LOTES_EVOL !== 'undefined') {
     flows = BOLSA_LOTES_EVOL.map(l => ({ fecha: l.fecha, importe: -l.coste }));
+    BOLSA_LOTES_EVOL.forEach(l => { if (l.venta) flows.push({ fecha: l.venta, importe: l.neto }); });      // lo cobrado por los lotes vendidos
     flows.push({ fecha: hoy, importe: actFor(k) });
     nota = 'Calculada con la fecha de compra de cada lote.';
   } else {
@@ -2497,11 +2499,10 @@ function renderBolsa() {
   document.getElementById('bol-gan').innerHTML  = `<span class="private">${(g >= 0 ? '+' : '')}${fmt(g)}</span>`;
   document.getElementById('bol-rent').textContent = fmtPct(g / inv);
 
-  // Usar precios reales guardados (SCYR/SAN/IAG en €, TSM en USD + tipo de cambio USD→€)
+  // Usar precios reales guardados (SCYR/SAN/ITX en €, TSM en USD + tipo de cambio USD→€). IAG vendida el 11/12/2026: ya no es posición (ver BOLSA_VENTAS)
   const bp = loadBolsaPrecios();
   const pScyr   = bp.scyr || 4.56;
   const pSan    = bp.san  || 10.62;
-  const pIag    = bp.iag  || 4.58;
   const pTsmUsd = bp.tsm  || 426.37;          // precio TSM en USD
   const pItx    = bp.itx  || 57.48;
   const usdEur  = bp.usdeur || 0.8639;        // tipo de cambio USD→€
@@ -2511,7 +2512,6 @@ function renderBolsa() {
   const actScyr2 = pScyr  * 100;
   const actScyr3 = pScyr  * 260;
   const actSan1  = pSan   * 229;
-  const actIag   = pIag   * 350;
   const actSan2  = pSan   * 190;
   const actSan3  = pSan   * 65;
   const actTsm   = pTsmEur * 4;               // valor TSM en €
@@ -2523,7 +2523,6 @@ function renderBolsa() {
     const rows = [
       { ticker:'SCYR', nombre:'Sacyr',        sector:'Infraes.',        acc:715, pComp:3.77,   precio:pScyr,   invEur:3.77*715,   actEur:actScyr1, fecha:'16/12/2025' },
       { ticker:'SAN',  nombre:'Santander',    sector:'Banca',           acc:229, pComp:10.61,  precio:pSan,    invEur:10.61*229,  actEur:actSan1,  fecha:'25/02/2026' },
-      { ticker:'IAG',  nombre:'IAG',          sector:'Aerolíneas',      acc:350, pComp:4.02,   precio:pIag,    invEur:4.02*350,   actEur:actIag,   fecha:'20/03/2026' },
       { ticker:'SAN',  nombre:'Santander',    sector:'Banca',           acc:190, pComp:10.03,  precio:pSan,    invEur:10.03*190,  actEur:actSan2,  fecha:'15/05/2026' },
       { ticker:'TSM',  nombre:'Taiwan Semi.', sector:'Semiconductores', acc:4,   pComp:426.37, precio:pTsmUsd, invEur:1473.47,    actEur:actTsm,   usd:true, fecha:'14/08/2026' },
       { ticker:'ITX',  nombre:'Inditex',      sector:'Textil',          acc:20,  pComp:57.48,  precio:pItx,    invEur:1149.60,    actEur:actItx1,  fecha:'04/09/2026' },
@@ -2538,6 +2537,7 @@ function renderBolsa() {
   renderBolsaEvol();
   renderBolsaIbex();
   renderBolsaSim();
+  renderBolsaVentas();
   renderBolsaDivs();
 }
 
@@ -2709,7 +2709,7 @@ const BOLSA_HIST_KEY = 'cartera_bolsa_hist_v1';
 const BOLSA_LOTES_EVOL = [
   { key:'scyr', tk:'SCYR (x715)', acc:715, coste:2695.55, fecha:'2025-12-16', usd:false, color:'#c8b5ff' },
   { key:'san',  tk:'SAN (x229)',  acc:229, coste:2429.69, fecha:'2026-02-25', usd:false, color:'#ffb86c' },
-  { key:'iag',  tk:'IAG',         acc:350, coste:1407.00, fecha:'2026-03-20', usd:false, color:'#6bcfff' },
+  { key:'iag',  tk:'IAG',         acc:350, coste:1407.00, fecha:'2026-03-20', usd:false, color:'#6bcfff', venta:'2026-12-11', neto:1921.59 },   // vendida: sigue aquí para el histórico (deja de contar desde su venta)
   { key:'san',  tk:'SAN (x190)',  acc:190, coste:1905.70, fecha:'2026-05-15', usd:false, color:'#ffd36b' },
   { key:'tsm',  tk:'TSM',         acc:4,   coste:1473.47, fecha:'2026-08-14', usd:true,  color:'#ff9de2' },
   { key:'itx',  tk:'ITX (x20)',   acc:20,  coste:1149.60, fecha:'2026-09-04', usd:false, color:'#a8ff78' },
@@ -2833,7 +2833,7 @@ function renderBolsaEvol() {
   const ds1 = BOLSA_LOTES_EVOL.map(l => ({
     label: l.tk,
     data: serie.map(s => {
-      if (s.d < l.fecha) return null;
+      if (s.d < l.fecha || (l.venta && s.d > l.venta)) return null;          // un lote vendido llega hasta el día de su venta
       let p = s[l.key];
       if (p == null) return null;
       if (l.usd) p = p * (s.usdeur || 0.8639);
@@ -2844,9 +2844,9 @@ function renderBolsaEvol() {
   }));
 
   // ── Gráfica 2: invertido (escalera) vs valor actual (€) ──
-  const invLine = serie.map(s => BOLSA_LOTES_EVOL.reduce((t, l) => t + (s.d >= l.fecha ? l.coste : 0), 0));
+  const invLine = serie.map(s => BOLSA_LOTES_EVOL.reduce((t, l) => t + (s.d >= l.fecha && !(l.venta && s.d > l.venta) ? l.coste : 0), 0));
   const actLine = serie.map(s => BOLSA_LOTES_EVOL.reduce((t, l) => {
-    if (s.d < l.fecha) return t;
+    if (s.d < l.fecha || (l.venta && s.d > l.venta)) return t;
     let p = s[l.key]; if (p == null) return t;
     if (l.usd) p = p * (s.usdeur || 0.8639);
     return t + p * l.acc;
@@ -2914,18 +2914,17 @@ async function rehacerHistBolsa(btn) {
 // Los títulos con derecho a cada reparto salen de BOLSA_LOTES_EVOL (fecha de compra < fecha ex-dividendo).
 const BOLSA_DIV_KEY      = 'cartera_bolsa_divs_v1';
 const BOLSA_DIVHIST_KEY  = 'cartera_bolsa_divhist_v1';
-const BOLSA_DIV_SEED_VER = 5;
-// Repartos anunciados y confirmados (se pueden borrar en Datos > Bolsa > Dividendos; al registrar su cobro se retiran solos)
-const BOLSA_DIV_SEED_ANUN = [
-  // IAG: dividendo a cuenta de 2026, 0,053 €/acc bruto (+10,4 %), aprobado el 05/11/2026. Último día con derecho 02/12; ex-dividendo 03/12; pago desde el 07/12 (efectivo, Banco Santander)
-  { id:'seed-an-iag-20261203', ticker:'iag', ex:'2026-12-03', pay:'2026-12-07', ps:0.053 },
-];
+const BOLSA_DIV_SEED_VER = 6;
+// Repartos anunciados y confirmados (se pueden borrar en Datos > Bolsa > Dividendos; al registrar su cobro se retiran solos).
+// Ahora mismo no hay ninguno: el de IAG (ex 03/12, 0,053 €/acc) ya se cobró el 07/12/2026 y su alta se retira en la v6.
+const BOLSA_DIV_SEED_ANUN = [];
 const BOLSA_DIV_SEED = [
   { id:'seed-scyr-20260129', ticker:'scyr', fecha:'2026-01-29', importe:34.65 },
   { id:'seed-scyr-20260701', ticker:'scyr', fecha:'2026-07-01', importe:57.92 },
   { id:'seed-tsm-20261008',  ticker:'tsm',  fecha:'2026-10-08', importe:2.50 },    // TSM 4 ADR (1,107 $/ADR bruto = 3,95 € al cambio de ese día)
   { id:'seed-itx-20261102',  ticker:'itx',  fecha:'2026-11-02', importe:32.60 },   // ITX 46 acc. (0,875 €/acc bruto)
   { id:'seed-san-20261102',  ticker:'san',  fecha:'2026-11-02', importe:43.10 },   // SAN 419 acc. (0,127 €/acc bruto)
+  { id:'seed-iag-20261207',  ticker:'iag',  fecha:'2026-12-07', importe:15.03 },   // IAG 350 acc. (0,053 €/acc bruto = 18,55 €; neto 15,03 € como estimaba la app)
 ];
 // ret = retención para estimar el neto: España 19 %. TSM 36,7 %: Taiwán retiene ~21 % en origen y España ~19 % sobre el resto
 // (cobro real del 08/10/2026: 2,50 € netos de 3,95 € brutos = 63,3 %)
@@ -2973,6 +2972,8 @@ function loadBolsaDivs() {
     d.cobrados.forEach(c => { if (c.id === 'seed-scyr-20260215') { c.id = 'seed-scyr-20260129'; c.fecha = '2026-01-29'; delete c.aprox; } });
     const have = new Set(d.cobrados.map(c => c.id));
     BOLSA_DIV_SEED.forEach(c => { if (!have.has(c.id)) d.cobrados.push({ ...c }); });
+    // v6: el reparto anunciado de IAG ya está cobrado (seed-iag-20261207): se retira del calendario
+    d.anunciados = d.anunciados.filter(a => a.id !== 'seed-an-iag-20261203');
     const haveA = new Set(d.anunciados.map(a => a.id));
     BOLSA_DIV_SEED_ANUN.forEach(a => { if (!haveA.has(a.id)) d.anunciados.push({ ...a }); });
     d.ver = BOLSA_DIV_SEED_VER;
@@ -2987,7 +2988,8 @@ function loadBolsaDivHist() {
 
 // Títulos con derecho a un reparto: lotes comprados ANTES de la fecha ex-dividendo
 function bolsaAccionesElegibles(key, exISO) {
-  return BOLSA_LOTES_EVOL.filter(l => l.key === key && l.fecha < exISO).reduce((s, l) => s + l.acc, 0);
+  // con derecho: comprados antes del ex-dividendo y no vendidos antes de esa fecha (vendiendo el propio día ex todavía se cobra)
+  return BOLSA_LOTES_EVOL.filter(l => l.key === key && l.fecha < exISO && (!l.venta || l.venta >= exISO)).reduce((s, l) => s + l.acc, 0);
 }
 
 // Descarga de Yahoo (events=div, 2 años) los repartos de cada valor. Se refresca cada 7 días.
@@ -3223,7 +3225,7 @@ function renderBolsaDivCobrados() {
     const pend = todas ? 0 : ev.filter(e => e.key === k && e.tipo === 'pendiente').reduce((s, e) => s + e.neto, 0);
     return `<button class="dcb-k${todas ? ' all' : ''}${BOLSA_COB_SEL === k ? ' on' : ''}" onclick="selCobDiv('${k}')">
       <span class="tk">${todas ? 'Todas' : `<span class="dvc-dot" style="background:${T.color}"></span>${T.tk}`}</span>
-      <div class="nm">${todas ? BOLSA_COB_ORDEN.length + ' posiciones' : T.nombre}</div>
+      <div class="nm">${todas ? BOLSA_COB_ORDEN.length + ' valores' : T.nombre}</div>
       <div class="l">${yr}</div><div class="v${y ? '' : ' z'}"><span class="private">${mas(y)}</span></div>
       <div class="l">Total</div><div class="v${a ? '' : ' z'}"><span class="private">${mas(a)}</span></div>
       ${pend ? `<span class="pend private">pendiente ${fmtDiv(pend)}</span>` : ''}</button>`;
@@ -3423,7 +3425,7 @@ function ibexCompare() {
     if (!mapa[s.d]) return;
     let inv = 0, val = 0, uds = 0;
     BOLSA_LOTES_EVOL.forEach(l => {
-      if (s.d < l.fecha) return;
+      if (s.d < l.fecha || (l.venta && s.d > l.venta)) return;               // un lote vendido deja de contar tras su venta
       inv += l.coste;
       let p = s[l.key]; if (p == null) return;
       if (l.usd) p *= (s.usdeur || 0.8639);
@@ -3723,6 +3725,58 @@ function simCalc() {
   simId('sim-al').innerHTML = al;
 }
 
+// ── BOLSA · VENTAS REALIZADAS ─────────────────────────────────────────────────
+// Posiciones cerradas. Al vender: quitar la posición de `rows` (renderBolsa), BOLSA_ACCIONES y BASE.bolsa; dejar sus lotes en
+// BOLSA_LOTES_EVOL con `venta` (fecha ISO) y `neto` (€ abonados) para el histórico, el XIRR del Dashboard y los dividendos con derecho;
+// y anotar la venta aquí. Importes de la liquidación del bróker: bruto = títulos × precio; neto = bruto − comisiones − gastos − tasas.
+const BOLSA_VENTAS = [
+  { ticker:'IAG', nombre:'IAG', venta:'2026-12-11', valor:'2026-12-14', acc:350, precio:5.502, bruto:1925.70, comisiones:4.11, neto:1921.59,
+    lotes:[ { fecha:'2026-03-20', acc:350, coste:1407.00 } ] },
+];
+function bolsaOtrosAhorroAno(yr) {                                             // dividendos cobrados ese año, en bruto (neto ÷ (1 − retención))
+  return loadBolsaDivs().cobrados.filter(c => c.fecha.slice(0, 4) === yr).reduce((s, c) => {
+    const T = BOLSA_DIV_TK[c.ticker] || { ret: 0.19 };
+    return s + c.importe / (1 - T.ret);
+  }, 0);
+}
+function renderBolsaVentas() {
+  const box = document.getElementById('bol-ventas');
+  if (!box) return;
+  if (!BOLSA_VENTAS.length) { box.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:6px 0">Todavía no has vendido ninguna posición.</div>'; return; }
+  const pc = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1).replace('.', ',') + ' %';
+  const cl = v => v >= 0 ? 'bpos-up' : 'bpos-dn';
+  const acumulado = {};                                                          // plusvalías de ventas anteriores del mismo año (para el tramo del impuesto)
+  const fichas = [...BOLSA_VENTAS].sort((a, b) => a.venta.localeCompare(b.venta)).map(v => {
+    const yr = v.venta.slice(0, 4), T = BOLSA_DIV_TK[v.ticker.toLowerCase()] || { color: '#9e9eb0' };
+    const coste = v.lotes.reduce((s, l) => s + l.coste, 0), acc = v.lotes.reduce((s, l) => s + l.acc, 0);
+    const desde = v.lotes.reduce((m, l) => l.fecha < m ? l.fecha : m, '9999-12-31');
+    const plusv = v.bruto - v.comisiones - coste, rent = plusv / coste * 100;
+    const dias = Math.max(1, (Date.parse(v.venta + 'T00:00:00Z') - Date.parse(desde + 'T00:00:00Z')) / 864e5);
+    const anual = (Math.pow(1 + plusv / coste, 365.25 / dias) - 1) * 100;
+    const divs = loadBolsaDivs().cobrados.filter(c => c.ticker === v.ticker.toLowerCase() && c.fecha >= desde && c.fecha <= v.venta).reduce((s, c) => s + c.importe, 0);
+    const base = bolsaOtrosAhorroAno(yr) + (acumulado[yr] || 0);
+    const imp = plusv > 0 ? simImpuesto(base + plusv) - simImpuesto(base) : 0, tipo = plusv > 0 ? imp / plusv : 0;
+    acumulado[yr] = (acumulado[yr] || 0) + plusv;
+    const total = plusv - imp + divs;
+    return `<div class="bpos-card" style="margin-bottom:10px">
+      <div class="bpos-t"><span class="dvc-dot" style="background:${T.color}"></span>${v.ticker} <small>vendida el ${isoDMY(v.venta)}</small><span class="bpos-w">${acc} acc. · ${Math.round(dias)} días</span></div>
+      <div class="bpos-big ${cl(plusv)}">${pc(rent)}</div>
+      <div class="bpos-sub ${cl(plusv)} private">${simSg(plusv, 2)} de plusvalía · ${pc(anual)} anualizado</div>
+      <table class="sim-tk">
+        <tr><td>Venta bruta (${v.acc} × ${v.precio.toFixed(3).replace('.', ',')} €)</td><td>${simPv(simEu(v.bruto, 2))}</td></tr>
+        <tr><td>Comisiones y gastos</td><td>${simPv('−' + simEu(v.comisiones, 2))}</td></tr>
+        <tr><td>Lo que pagaste (${isoDMY(desde)} · coste medio ${(coste / acc).toFixed(2).replace('.', ',')} €)</td><td>${simPv('−' + simEu(coste, 2))}</td></tr>
+        <tr class="t"><td>Plusvalía${plusv >= 0 ? '' : ' (pérdida)'}</td><td class="${cl(plusv)}">${simPv(simSg(plusv, 2))}</td></tr>
+        <tr><td>Impuesto estimado${imp > 0 ? ' (' + (tipo * 100).toFixed(0) + ' %)' : ''}</td><td>${simPv('−' + simEu(imp, 2))}</td></tr>
+        <tr><td>Dividendos cobrados mientras la tuviste (netos)</td><td>${simPv('+' + simEu(divs, 2))}</td></tr>
+        <tr class="t"><td>Ganancia total tras impuestos</td><td class="${cl(total)}">${simPv(simSg(total, 2))} <span style="font-weight:400;font-size:11px;color:var(--muted)">(${pc(total / coste * 100)})</span></td></tr>
+      </table>
+      <div class="sim-ft" style="margin-top:0">Abonado en cuenta: ${simPv(simEu(v.neto, 2))} el ${isoDMY(v.valor)}. El impuesto se paga en la declaración de la renta de ${yr} (abril-junio de ${+yr + 1}); estimación orientativa con tus otros ingresos del ahorro de ese año (<span class="private">${simEu(base, 2)}</span> brutos).</div>
+    </div>`;
+  }).join('');
+  box.innerHTML = fichas;
+}
+
 // ── INDEXA ───────────────────────────────────────────────────────────────────
 function renderIndexa() {
   const inv = invFor('indexa'), act = state.indexa;
@@ -3862,7 +3916,6 @@ async function fetchPreciosBolsa() {
   const tickers = {
     scyr: { td: 'SCYR', tdEx: 'BME', gf: 'SCYR:BME', yf: 'SCYR.MC' },
     san:  { td: 'SAN',  tdEx: 'BME', gf: 'SAN:BME',  yf: 'SAN.MC'  },
-    iag:  { td: 'IAG',  tdEx: 'BME', gf: 'IAG:BME',  yf: 'IAG.MC'  },
     tsm:  { td: 'TSM',  tdEx: '',    gf: 'TSM:NYSE', yf: 'TSM'     },   // TSM cotiza en USD
     itx:  { td: 'ITX',  tdEx: 'BME', gf: 'ITX:BME',  yf: 'ITX.MC'  },
   };
@@ -3982,7 +4035,6 @@ async function fetchPreciosBolsa() {
       if (scyrInp) {
         if (nuevos.scyr) scyrInp.value = nuevos.scyr;
         if (nuevos.san)  document.getElementById('d-san').value = nuevos.san;
-        if (nuevos.iag)  document.getElementById('d-iag').value = nuevos.iag;
         if (nuevos.tsm)  document.getElementById('d-tsm').value = nuevos.tsm;
         if (nuevos.itx)  document.getElementById('d-itx').value = nuevos.itx;
         renderDatosBolsaResult();
@@ -4259,7 +4311,6 @@ const INM_KEY    = 'cartera_inm_valores_v1';
 const BOLSA_ACCIONES = [
   { ticker: 'SCYR', nombre: 'Sacyr',     acciones: 715,  coste: 2695.55, key: 'scyr' },
   { ticker: 'SAN',  nombre: 'Santander', acciones: 229,  coste: 2429.69, key: 'san'  },
-  { ticker: 'IAG',  nombre: 'IAG',       acciones: 350,  coste: 1407.00, key: 'iag'  },
   { ticker: 'SAN',  nombre: 'Santander', acciones: 190,  coste: 1905.70, key: 'san2' },
   { ticker: 'SAN',  nombre: 'Santander', acciones: 65,   coste: 660.40,  key: 'san3' },
   { ticker: 'TSM',  nombre: 'Taiwan Semi.', acciones: 4, coste: 1473.47, key: 'tsm', usd: true },
@@ -4357,7 +4408,6 @@ function initDatosPage() {
   const bp = loadBolsaPrecios();
   if (bp.scyr) document.getElementById('d-scyr').value = bp.scyr;
   if (bp.san)  document.getElementById('d-san').value  = bp.san;
-  if (bp.iag)  document.getElementById('d-iag').value  = bp.iag;
   if (bp.tsm) document.getElementById('d-tsm').value  = bp.tsm;
   if (bp.itx)  document.getElementById('d-itx').value  = bp.itx;
   renderDatosBolsaResult();
@@ -4388,7 +4438,6 @@ function initDatosPage() {
   document.getElementById('d-nav-bestbolsa').addEventListener('input', renderDatosBestResult);
   document.getElementById('d-scyr').addEventListener('input', renderDatosBolsaResult);
   document.getElementById('d-san').addEventListener('input',  renderDatosBolsaResult);
-  document.getElementById('d-iag').addEventListener('input',  renderDatosBolsaResult);
   document.getElementById('d-tsm').addEventListener('input',  renderDatosBolsaResult);
   const idxRefresh = () => renderDatosSimpleResult('indexa', 'd-idx-result',
       parseFloat(document.getElementById('d-indexa').value) || 0,
@@ -4525,7 +4574,6 @@ function renderDatosBolsaResult() {
   const precios = {
     scyr: parseFloat(document.getElementById('d-scyr').value) || 4.56,
     san:  parseFloat(document.getElementById('d-san').value)  || 10.62,
-    iag:  parseFloat(document.getElementById('d-iag').value)  || 4.58,
     tsm:  parseFloat(document.getElementById('d-tsm').value)  || 426.37,   // TSM en USD
     itx:  parseFloat(document.getElementById('d-itx').value)  || 57.48,
     usdeur: bpFx.usdeur || 0.8639,
@@ -4547,10 +4595,6 @@ function renderDatosBolsaResult() {
         <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center">
           <div style="font-size:10px;color:var(--muted);margin-bottom:4px">SAN · 484 acc.</div>
           <div style="font-size:16px;font-weight:700">${precios.san}€</div>
-        </div>
-        <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center">
-          <div style="font-size:10px;color:var(--muted);margin-bottom:4px">IAG · 350 acc.</div>
-          <div style="font-size:16px;font-weight:700">${precios.iag}€</div>
         </div>
         <div style="background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center">
           <div style="font-size:10px;color:var(--muted);margin-bottom:4px">TSM · 4 acc.</div>
@@ -4711,7 +4755,6 @@ function saveDatosBolsa() {
   const bp = loadBolsaPrecios();               // conserva usdeur y demás campos guardados
   bp.scyr = parseFloat(document.getElementById('d-scyr').value) || bp.scyr || 0;
   bp.san  = parseFloat(document.getElementById('d-san').value)  || bp.san  || 0;
-  bp.iag  = parseFloat(document.getElementById('d-iag').value)  || bp.iag  || 0;
   bp.tsm  = parseFloat(document.getElementById('d-tsm').value)  || bp.tsm  || 0;   // TSM en USD
   bp.itx  = parseFloat(document.getElementById('d-itx').value)  || bp.itx  || 0;
   localStorage.setItem(BOLSA_KEY, JSON.stringify(bp));
