@@ -2914,7 +2914,7 @@ async function rehacerHistBolsa(btn) {
 // Los títulos con derecho a cada reparto salen de BOLSA_LOTES_EVOL (fecha de compra < fecha ex-dividendo).
 const BOLSA_DIV_KEY      = 'cartera_bolsa_divs_v1';
 const BOLSA_DIVHIST_KEY  = 'cartera_bolsa_divhist_v1';
-const BOLSA_DIV_SEED_VER = 6;
+const BOLSA_DIV_SEED_VER = 7;
 // Repartos anunciados y confirmados (se pueden borrar en Datos > Bolsa > Dividendos; al registrar su cobro se retiran solos).
 // Ahora mismo no hay ninguno: el de IAG (ex 03/12, 0,053 €/acc) ya se cobró el 07/12/2026 y su alta se retira en la v6.
 const BOLSA_DIV_SEED_ANUN = [];
@@ -2971,7 +2971,14 @@ function loadBolsaDivs() {
     // v2: el cobro de SCYR de enero se guardó como "feb 2026 (aprox.)"; la fecha real es el 29/01/2026
     d.cobrados.forEach(c => { if (c.id === 'seed-scyr-20260215') { c.id = 'seed-scyr-20260129'; c.fecha = '2026-01-29'; delete c.aprox; } });
     const have = new Set(d.cobrados.map(c => c.id));
-    BOLSA_DIV_SEED.forEach(c => { if (!have.has(c.id)) d.cobrados.push({ ...c }); });
+    // v7: si un cobro de fábrica ya estaba anotado a mano (mismo valor, fecha e importe), se retira la copia manual
+    BOLSA_DIV_SEED.forEach(s => { d.cobrados = d.cobrados.filter(c => c.id === s.id || !(c.ticker === s.ticker && c.fecha === s.fecha && Math.abs(c.importe - s.importe) < 0.005)); });
+    {
+      const vistos = new Set();                                            // y se deja una sola copia del propio cobro de fábrica
+      d.cobrados = d.cobrados.filter(c => { const k = c.id + '|' + c.fecha + '|' + c.importe; if (vistos.has(k)) return false; vistos.add(k); return true; });
+    }
+    const have2 = new Set(d.cobrados.map(c => c.id));
+    BOLSA_DIV_SEED.forEach(c => { if (!have2.has(c.id)) d.cobrados.push({ ...c }); });
     // v6: el reparto anunciado de IAG ya está cobrado (seed-iag-20261207): se retira del calendario
     d.anunciados = d.anunciados.filter(a => a.id !== 'seed-an-iag-20261203');
     const haveA = new Set(d.anunciados.map(a => a.id));
