@@ -1286,6 +1286,11 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
     <div id="bol-ventas"></div>
   </div>
 
+  <div class="chart-card" style="margin-bottom:16px" id="bol-fiscal-card">
+    <div class="chart-title">Resumen fiscal</div>
+    <div id="bol-fiscal"></div>
+  </div>
+
   <div class="chart-card" style="margin-bottom:16px">
     <div class="chart-title">Evolución de la inversión</div>
     <div id="bol-evol-wrap"></div>
@@ -2538,6 +2543,7 @@ function renderBolsa() {
   renderBolsaIbex();
   renderBolsaSim();
   renderBolsaVentas();
+  renderBolsaFiscal();
   renderBolsaDivs();
 }
 
@@ -3786,6 +3792,46 @@ function renderBolsaVentas() {
     </div>`;
   }).join('');
   box.innerHTML = fichas;
+}
+
+// ── BOLSA · RESUMEN FISCAL ANUAL ──────────────────────────────────────────────
+// Por año: plusvalías de las ventas + dividendos cobrados (en bruto) = base del ahorro; impuesto por tramos (simImpuesto) menos lo
+// ya retenido en los dividendos = pendiente en la renta. Orientativo. Una pérdida neta del año no genera impuesto (se compensa 4 años).
+let BOLSA_FISC_ANO = '';
+function fiscAno(y) { BOLSA_FISC_ANO = y; renderBolsaFiscal(); }
+function renderBolsaFiscal() {
+  const box = document.getElementById('bol-fiscal');
+  if (!box) return;
+  const divs = loadBolsaDivs().cobrados;
+  const anos = [...new Set([...divs.map(c => c.fecha.slice(0, 4)), ...BOLSA_VENTAS.map(v => v.venta.slice(0, 4))])].sort();
+  if (!anos.length) { box.innerHTML = '<div style="font-size:12px;color:var(--muted);padding:6px 0">Todavía no hay ventas ni dividendos cobrados.</div>'; return; }
+  if (!anos.includes(BOLSA_FISC_ANO)) BOLSA_FISC_ANO = anos[anos.length - 1];
+  const y = BOLSA_FISC_ANO;
+  const ventas = BOLSA_VENTAS.filter(v => v.venta.slice(0, 4) === y);
+  const plusv = ventas.reduce((s, v) => s + v.bruto - v.comisiones - v.lotes.reduce((t, l) => t + l.coste, 0), 0);
+  const cobros = divs.filter(c => c.fecha.slice(0, 4) === y).sort((a, b) => a.fecha.localeCompare(b.fecha));
+  const bruto = cobros.reduce((s, c) => s + c.importe / (1 - (BOLSA_DIV_TK[c.ticker] || { ret: 0.19 }).ret), 0);
+  const neto = cobros.reduce((s, c) => s + c.importe, 0), retenido = bruto - neto;
+  const base = Math.max(0, bruto + plusv), imp = simImpuesto(base), pend = imp - retenido;
+  const tipo = base > 0 ? Math.round(imp / base * 100) : 0;
+  const cl = v => v >= 0 ? 'bpos-up' : 'bpos-dn';
+  const tile = (t, v, s, c) => `<div style="background:rgba(255,255,255,0.04);border-radius:10px;padding:10px 12px"><div style="font-size:11px;color:var(--muted)">${t}</div><div style="font-size:18px;font-weight:700;margin:2px 0" class="${c || ''}">${simPv(v)}</div><div style="font-size:11px;color:var(--muted)">${s}</div></div>`;
+  const pills = anos.map(a => `<button onclick="fiscAno('${a}')" style="font-size:12px;padding:3px 12px;border-radius:14px;border:1px solid var(--border);cursor:pointer;background:${a === y ? 'var(--accent)' : 'transparent'};color:${a === y ? '#0c0c10' : 'var(--muted)'};font-weight:${a === y ? 700 : 400}">${a}</button>`).join('');
+  const chips = cobros.map(c => { const T = BOLSA_DIV_TK[c.ticker] || { tk: c.ticker.toUpperCase() }; return `<span style="background:rgba(255,255,255,0.05);padding:3px 10px;border-radius:14px;font-size:11px">${T.tk} ${isoDMY(c.fecha).slice(0, 5)} · ${simPv(simEu(c.importe, 2))}</span>`; }).join('');
+  box.innerHTML = `
+    <div style="display:flex;gap:6px;margin-bottom:12px">${pills}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px">
+      ${tile('Plusvalías por ventas', simSg(plusv, 2), ventas.length ? ventas.length + (ventas.length === 1 ? ' venta (' + ventas[0].ticker + ')' : ' ventas') : 'sin ventas', ventas.length ? cl(plusv) : '')}
+      ${tile('Dividendos (brutos)', simEu(bruto, 2), cobros.length + (cobros.length === 1 ? ' cobro' : ' cobros'), '')}
+      ${tile('Base del ahorro', simEu(base, 2), 'tipo ' + tipo + ' %', '')}
+    </div>
+    <table class="sim-tk">
+      <tr><td>Impuesto estimado sobre esa base</td><td>${simPv(simEu(imp, 2))}</td></tr>
+      <tr><td>Ya retenido en los dividendos</td><td>${simPv('−' + simEu(retenido, 2))}</td></tr>
+      <tr class="t"><td>${pend >= 0 ? 'Pendiente de pagar' : 'A tu favor'} en la renta (abril-junio de ${+y + 1})</td><td>${simPv('≈ ' + simEu(Math.abs(pend), 0))}</td></tr>
+    </table>
+    ${chips ? `<div style="font-size:11px;color:var(--muted);margin:10px 0 6px">Dividendos cobrados en ${y}</div><div style="display:flex;flex-wrap:wrap;gap:6px">${chips}</div>` : ''}
+    <div class="sim-ft">${plusv + bruto < 0 ? 'La pérdida neta del año no paga impuesto y puede compensarse con ganancias de los 4 años siguientes. ' : ''}Estimación orientativa, no es asesoramiento fiscal. Los dividendos de TSM tienen además retención en Taiwán que puede deducirse; el cálculo exacto lo hace tu declaración.</div>`;
 }
 
 // ── INDEXA ───────────────────────────────────────────────────────────────────
