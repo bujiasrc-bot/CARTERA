@@ -272,6 +272,10 @@ body {
 .bpos-t { display:flex; align-items:center; gap:7px; font-size:14px; font-weight:700; }
 .bpos-t small { font-size:11px; font-weight:400; color:var(--muted); }
 .bpos-w { margin-left:auto; font-size:11px; font-weight:400; color:var(--muted); }
+.bpos-eq { margin-top:8px; padding:7px 9px; border-radius:8px; background:rgba(200,181,255,0.10); }
+.bpos-eq > div:first-child { display:flex; justify-content:space-between; font-size:13px; }
+.bpos-eq > div:first-child span { color:var(--muted); }
+.bpos-eqs { font-size:11px; color:var(--muted); margin-top:2px; line-height:1.4; }
 .bpos-big { font-size:28px; font-weight:700; margin:8px 0 0; line-height:1.1; }
 .bpos-sub { font-size:13px; margin:2px 0 10px; }
 .bpos-br { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); margin:3px 0; }
@@ -2657,6 +2661,17 @@ function togglePosLotes(tk) {
   if (BOLSA_POS_ABIERTAS.has(tk)) BOLSA_POS_ABIERTAS.delete(tk); else BOLSA_POS_ABIERTAS.add(tk);
   renderBolsaPos(BOLSA_POS_ULT);
 }
+// Precio de equilibrio: precio al que recuperas lo pagado contando los dividendos netos ya cobrados de esa acción
+// (sin comisiones, como el resto de costes). TSM: el coste está en € y el precio en $, así que se pasa a $ con el cambio actual.
+function bolsaEquilibrioHtml(g, px, cl) {
+  const divs = loadBolsaDivs().cobrados.filter(c => c.ticker === g.tk.toLowerCase()).reduce((s, c) => s + c.importe, 0);
+  if (!(divs > 0) || !(g.acc > 0) || !(g.precio > 0)) return '';
+  let eq = (g.inv - divs) / g.acc;                                   // € por acción
+  if (g.usd) { const fx = g.val / (g.precio * g.acc); if (!(fx > 0)) return ''; eq = eq / fx; }
+  const d = (g.precio / eq - 1) * 100, dTxt = Math.abs(d).toFixed(d >= 10 || d <= -10 ? 0 : 1).replace('.', ',') + ' %';
+  return `<div class="bpos-eq"><div><span>Precio de equilibrio</span><b class="private">${px(eq, g.usd)}</b></div>
+    <div class="bpos-eqs">contando <span class="private">${fmtDiv(divs)}</span> de dividendos cobrados · <span class="${cl(d)}">hoy cotiza un ${dTxt} ${d >= 0 ? 'por encima' : 'por debajo'}</span>${g.usd ? ' (al cambio actual)' : ''}</div></div>`;
+}
 function renderBolsaPos(rows) {
   BOLSA_POS_ULT = rows;
   const box = document.getElementById('bol-pos');
@@ -2700,6 +2715,7 @@ function renderBolsaPos(rows) {
       <div class="bpos-br"><span class="l">Pagaste</span><span class="tr"><span class="fl" style="width:${g.inv / mx * 100}%;background:rgba(255,255,255,0.28)"></span></span><span class="v private">${n0(g.inv)} €</span></div>
       <div class="bpos-br"><span class="l">Vale hoy</span><span class="tr"><span class="fl" style="width:${g.val / mx * 100}%;background:${g.pg >= 0 ? 'var(--green)' : 'var(--red)'}"></span></span><span class="v private">${n0(g.val)} €</span></div>
       <div class="bpos-ft">${g.acc} acc. · coste medio <span class="private">${px(g.costeAcc / g.acc, g.usd)}</span> · hoy ${px(g.precio, g.usd)}</div>
+      ${bolsaEquilibrioHtml(g, px, cl)}
       ${bolsaObjHtml(g)}
       <div class="bpos-act"><button class="bpos-more" onclick="togglePosLotes('${g.tk}')">${abierta ? 'Ocultar compras' : 'Ver ' + g.lotes.length + ' compra' + (g.lotes.length > 1 ? 's' : '')}</button><button class="bpos-more" onclick="simularVenta('${g.tk}')">Simular venta</button></div>
       <div class="bpos-lots"${abierta ? '' : ' hidden'}>${lotes}</div>
