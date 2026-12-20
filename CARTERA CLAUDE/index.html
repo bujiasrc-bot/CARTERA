@@ -1004,6 +1004,16 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
     <div style="margin-top:14px">
       <button class="btn-datos-save" onclick="saveDatosSimple('indexa','d-indexa','d-idx-result','d-indexa-inv','d-indexa-fecha')">Guardar Indexa</button>
     </div>
+    <div style="margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08)">
+      <div style="font-weight:600;margin-bottom:4px">Aportaciones con fecha</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Se usan para calcular la rentabilidad anualizada real (TIR). Lo que falte hasta el "Total invertido" se considera aportado en la fecha de la primera aportación. No modifican el Total invertido: ponlo ya con las aportaciones incluidas.</div>
+      <div class="datos-grid">
+        <div class="datos-field"><label>Fecha</label><input type="date" id="d-indexa-ap-fecha" /></div>
+        <div class="datos-field"><label>Importe (€)</label><input type="number" id="d-indexa-ap-imp" placeholder="ej: 3900" step="0.01" /></div>
+      </div>
+      <div style="margin-top:10px"><button class="btn-datos-save" onclick="addIndexaAportacion()">Añadir aportación</button></div>
+      <div id="d-indexa-ap-list" style="margin-top:12px"></div>
+    </div>
   </div>
 
   <!-- BBVA PP -->
@@ -1371,6 +1381,17 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
         </div>
       </div>
     </div>
+  </div>
+
+  <div class="chart-card" style="margin-top:16px">
+    <div class="chart-title">Aportaciones</div>
+    <div id="idx-aport-resumen" style="padding-top:8px"></div>
+    <div style="font-size:11px;color:var(--muted);margin-top:8px">Se registran en Datos → Indexa Capital.</div>
+  </div>
+
+  <div class="chart-card" style="margin-top:16px">
+    <div class="chart-title">Comisiones</div>
+    <div id="idx-comis" style="padding-top:8px"></div>
   </div>
 </div>
 
@@ -2184,6 +2205,9 @@ function rentAnualFor(k) {
     BOLSA_LOTES_EVOL.forEach(l => { if (l.venta) flows.push({ fecha: l.venta, importe: l.neto }); });      // lo cobrado por los lotes vendidos
     flows.push({ fecha: hoy, importe: actFor(k) });
     nota = 'Calculada con la fecha de compra de cada lote.';
+  } else if (k === 'indexa' && (state.indexa_fecha || indexaAportaciones().length)) {
+    flows = indexaFlows();
+    nota = 'Calculada con la fecha de cada aportación registrada (el resto, en la fecha de inicio).';
   } else {
     const fecha = state[k + '_fecha'];
     if (!fecha) return { r: null, nota: 'Falta la fecha de inicio: ponla en "Actualizar valores actuales".' };
@@ -3897,7 +3921,108 @@ function renderBolsaFiscal() {
 }
 
 // ── INDEXA ───────────────────────────────────────────────────────────────────
+// Aportaciones con fecha: state.indexa_aport = [{fecha:'YYYY-MM-DD', importe}]
+// Transferencias reales a Indexa (extracto 25-abr-2025 → 15-dic-2026). Se fusionan una sola vez.
+const INDEXA_APORT_SEED = [
+  ['2025-04-25',3000],['2025-04-25',300],['2025-05-05',350],['2025-06-05',350],['2025-07-07',350],
+  ['2025-08-05',3000],['2025-08-05',350],['2025-09-05',350],['2025-10-06',350],['2025-11-05',350],
+  ['2025-11-11',1000],['2025-12-01',2000],['2025-12-05',350],['2026-01-05',350],['2026-02-05',350],
+  ['2026-03-05',350],['2026-04-07',350],['2026-05-05',350],['2026-06-05',350],['2026-07-06',350],
+  ['2026-08-05',350],['2026-09-07',350],['2026-10-05',350],['2026-11-05',350],['2026-12-07',350],
+  ['2026-12-15',3900]
+];
+function seedIndexaAport() {
+  if (state.indexa_aport_seed) return;
+  if (!Array.isArray(state.indexa_aport)) state.indexa_aport = [];
+  INDEXA_APORT_SEED.forEach(([fecha, importe]) => {
+    if (!state.indexa_aport.some(a => a.fecha === fecha && a.importe === importe)) state.indexa_aport.push({ fecha, importe });
+  });
+  state.indexa_aport_seed = 1;
+  saveState();
+}
+function indexaAportaciones() {
+  seedIndexaAport();
+  return (Array.isArray(state.indexa_aport) ? state.indexa_aport : [])
+    .filter(a => a && a.fecha && a.importe > 0)
+    .sort((a, b) => a.fecha.localeCompare(b.fecha));
+}
+// Flujos para la TIR: lo que falta hasta el "Total invertido" se asigna a la fecha de inicio.
+function indexaFlows() {
+  const fecha = state.indexa_fecha, aps = indexaAportaciones();
+  const inv = invFor('indexa');
+  if (!fecha && !aps.length) return null;
+  const sumAps = aps.reduce((s, a) => s + a.importe, 0);
+  const inicial = inv - sumAps;
+  const flows = [];
+  if (inicial > 0.005) flows.push({ fecha: fecha || aps[0].fecha, importe: -inicial });
+  aps.forEach(a => flows.push({ fecha: a.fecha, importe: -a.importe }));
+  flows.push({ fecha: new Date().toISOString().slice(0, 10), importe: state.indexa });
+  return flows;
+}
+function addIndexaAportacion() {
+  const fecha = document.getElementById('d-indexa-ap-fecha').value;
+  const importe = parseFloat(document.getElementById('d-indexa-ap-imp').value);
+  if (!fecha || isNaN(importe) || importe <= 0) { showDatosSaved('Indica fecha e importe'); return; }
+  if (!Array.isArray(state.indexa_aport)) state.indexa_aport = [];
+  state.indexa_aport.push({ fecha, importe });
+  saveState(); renderAll(); renderIndexaAportDatos();
+  document.getElementById('d-indexa-ap-imp').value = '';
+  showDatosSaved('Aportación añadida ✓');
+}
+function delIndexaAportacion(i) {
+  const aps = indexaAportaciones();
+  const a = aps[i]; if (!a) return;
+  const idx = state.indexa_aport.findIndex(x => x.fecha === a.fecha && x.importe === a.importe);
+  if (idx >= 0) state.indexa_aport.splice(idx, 1);
+  saveState(); renderAll(); renderIndexaAportDatos();
+}
+function renderIndexaAportDatos() {
+  const el = document.getElementById('d-indexa-ap-list'); if (!el) return;
+  const aps = indexaAportaciones();
+  el.innerHTML = aps.length ? aps.map((a, i) => `<div class="cashflow-row"><div class="cf-name">${a.fecha.split('-').reverse().join('/')}</div><div style="font-weight:600">${fmt(a.importe, 2)}</div><button class="btn-datos-save" style="padding:2px 10px;margin-left:12px" onclick="delIndexaAportacion(${i})">✕</button></div>`).join('')
+    : '<div style="font-size:12px;color:var(--muted)">Sin aportaciones registradas.</div>';
+}
+function renderIndexaAportResumen() {
+  const el = document.getElementById('idx-aport-resumen'); if (!el) return;
+  const aps = indexaAportaciones();
+  if (!aps.length) { el.innerHTML = '<div style="font-size:12px;color:var(--muted)">Sin aportaciones registradas.</div>'; return; }
+  const anio = new Date().getFullYear();
+  const delAnio = aps.filter(a => a.fecha.startsWith(String(anio)));
+  const totAnio = delAnio.reduce((s, a) => s + a.importe, 0);
+  const totAll = aps.reduce((s, a) => s + a.importe, 0);
+  const meses = new Set(aps.map(a => a.fecha.slice(0, 7))).size;
+  const row = (n, v) => `<div class="cashflow-row"><div class="cf-name">${n}</div><div style="font-weight:600"><span class="private">${v}</span></div></div>`;
+  el.innerHTML = row(`Aportado en ${anio}`, fmt(totAnio, 2))
+    + row('Total registrado', fmt(totAll, 2))
+    + row('Media por mes con aportación', fmt(totAll / meses, 2))
+    + aps.slice().reverse().map(a => row(a.fecha.split('-').reverse().join('/'), fmt(a.importe, 2))).join('');
+}
+
+// Comisiones reales cobradas por Indexa/Inversis (extracto hasta 20-dic-2026). Importe positivo = coste.
+// Actualizar a mano cuando haya nuevos cobros en el extracto.
+const INDEXA_COMISIONES = [
+  ['2025-07-02','gestion',1.33],['2026-07-02','gestion',5.98],['2026-10-01','gestion',16.87],
+  ['2025-07-07','custodia',0.73],['2025-10-08','custodia',1.83],['2026-01-12','custodia',2.71],
+  ['2026-04-08','custodia',3.50],['2026-07-06','custodia',4.02],['2026-10-08','custodia',4.54],
+  ['2026-06-30','devolucion',0.10],['2026-09-11','devolucion',0.12],['2026-12-01','devolucion',0.13]
+];
+function renderIndexaComisiones() {
+  const el = document.getElementById('idx-comis'); if (!el) return;
+  const sum = (tipo, desde) => INDEXA_COMISIONES.filter(c => c[1] === tipo && (!desde || c[0] >= desde)).reduce((s, c) => s + c[2], 0);
+  const neto = d => sum('gestion', d) + sum('custodia', d) - sum('devolucion', d);
+  const hace12 = new Date(Date.now() - 365 * 86400000).toISOString().slice(0, 10);
+  const act = state.indexa || 0;
+  const row = (n, v) => `<div class="cashflow-row"><div class="cf-name">${n}</div><div style="font-weight:600"><span class="private">${v}</span></div></div>`;
+  el.innerHTML = row('Gestión Indexa', fmt(sum('gestion'), 2))
+    + row('Custodia Inversis', fmt(sum('custodia'), 2))
+    + row('Devoluciones de comisiones de fondos', '−' + fmt(sum('devolucion'), 2))
+    + row('Total pagado (neto)', fmt(neto(), 2))
+    + row('Últimos 12 meses', fmt(neto(hace12), 2) + (act ? ` (${fmtPct(neto(hace12) / act)} del valor actual)` : ''))
+    + `<div style="font-size:11px;color:var(--muted);margin-top:8px">Solo comisiones cobradas en cuenta. No incluye el coste interno de los fondos (TER), que ya va descontado del valor. Con los últimos cobros trimestrales (gestión + custodia) el coste anual ronda el 0,5 % sobre el saldo.</div>`;
+}
+
 function renderIndexa() {
+  renderIndexaComisiones();
   const inv = invFor('indexa'), act = state.indexa;
   const g = act - inv;
   document.getElementById('idx-inv').innerHTML  = `<span class="private">${fmt(inv)}</span>`;
@@ -3905,10 +4030,11 @@ function renderIndexa() {
   document.getElementById('idx-gan').innerHTML  = `<span class="private">${(g >= 0 ? '+' : '')}${fmt(g)}</span>`;
   document.getElementById('idx-rent').textContent = fmtPct(g / inv);
 
+  renderIndexaAportResumen();
   const idxRentAnualEl = document.getElementById('idx-rent-anual');
   if (idxRentAnualEl) {
-    const fecha = state.indexa_fecha;
-    const rAnual = fecha ? xirr([{ fecha, importe: -inv }, { fecha: new Date().toISOString().slice(0, 10), importe: act }]) : null;
+    const fl = indexaFlows();
+    const rAnual = fl ? xirr(fl) : null;
     if (rAnual == null) { idxRentAnualEl.textContent = '—'; idxRentAnualEl.className = 'stat-value'; }
     else { idxRentAnualEl.textContent = fmtPct(rAnual); idxRentAnualEl.className = 'stat-value ' + cls(rAnual); }
   }
@@ -4544,6 +4670,7 @@ function initDatosPage() {
   if (idx)      idx.value      = state.indexa       || 15191.68;
   if (idxInv)   idxInv.value   = invFor('indexa');
   if (idxFecha) idxFecha.value = state.indexa_fecha || '';
+  renderIndexaAportDatos();
   if (bbva)   bbva.value   = state.bbva       || 23167.68;
   if (myin)   myin.value   = state.myinvestor || 3214.69;
   if (myinInv) myinInv.value = invFor('myinvestor');
