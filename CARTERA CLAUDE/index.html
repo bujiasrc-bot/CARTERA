@@ -1379,21 +1379,32 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
 
   <div class="stats-row">
     <div class="stat-card" style="--accent-line:var(--accent)">
-      <div class="stat-label">Total invertido</div>
+      <div class="stat-label">Total invertido (histórico)</div>
       <div class="stat-value"><span class="private">5.500 €</span></div>
     </div>
     <div class="stat-card" style="--accent-line:var(--green)">
-      <div class="stat-label">Valor actual</div>
-      <div class="stat-value pos"><span class="private">6.180,77 €</span></div>
+      <div class="stat-label">Valor actual en Urbanitae</div>
+      <div class="stat-value pos"><span class="private">5.459,23 €</span></div>
     </div>
     <div class="stat-card" style="--accent-line:var(--yellow)">
-      <div class="stat-label">Total cobrado</div>
-      <div class="stat-value neu"><span class="private">680,77 €</span></div>
+      <div class="stat-label">Ganancia obtenida (neta)</div>
+      <div class="stat-value pos"><span class="private">+290,29 €</span></div>
     </div>
     <div class="stat-card" style="--accent-line:var(--blue)">
-      <div class="stat-label">Proyectos activos</div>
-      <div class="stat-value" style="color:var(--blue)">4</div>
+      <div class="stat-label">TIR actualizada</div>
+      <div class="stat-value" style="color:var(--blue)">10,3%</div>
     </div>
+    <div class="stat-card" style="--accent-line:var(--purple,#c8b5ff)">
+      <div class="stat-label">Invertido en proyectos</div>
+      <div class="stat-value"><span class="private">5.054,45 €</span></div>
+    </div>
+    <div class="stat-card" style="--accent-line:#ff9de2">
+      <div class="stat-label">Monedero (sin invertir)</div>
+      <div class="stat-value"><span class="private">404,78 €</span></div>
+    </div>
+  </div>
+  <div class="section-sub" style="margin-top:-10px;margin-bottom:16px">
+    Ganancia estimada si todo va según plan: <span class="pos private">+637,81 €</span> (16,87% rentabilidad ponderada)
   </div>
 
   <div class="grid2" style="margin-bottom:16px">
@@ -1404,6 +1415,7 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
       <div class="proy-row"><span>Estado</span><span class="badge neu">En curso</span></div>
       <div class="proy-row"><span>TIR objetivo</span><span>11,25%</span></div>
       <div class="proy-row"><span>Cierre esperado</span><span>Q4 2026</span></div>
+      <div class="proy-row"><span>Próximo pago previsto</span><span>T4 2026 · +584,35 €</span></div>
       <div class="proy-row"><span>Cobrado bruto</span><span class="private">0 €</span></div>
       <div class="proy-row"><span>Cobrado real (neto)</span><span class="private">0 €</span></div>
       <div class="proy-row"><span>Rentabilidad</span><span>0%</span></div>
@@ -1414,7 +1426,8 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
       <div class="proy-amount"><span class="private">1.500 €</span></div>
       <div class="proy-row"><span>Estado</span><span class="badge neu">En curso</span></div>
       <div class="proy-row"><span>TIR objetivo</span><span>11%</span></div>
-      <div class="proy-row"><span>Cierre esperado</span><span>Q4 2026</span></div>
+      <div class="proy-row"><span>Cierre esperado</span><span>Q4 2027</span></div>
+      <div class="proy-row"><span>Próximo pago previsto</span><span>T1 2027 · +1.747,50 €</span></div>
       <div class="proy-row"><span>Cobrado bruto</span><span class="private">0 €</span></div>
       <div class="proy-row"><span>Cobrado real (neto)</span><span class="private">0 €</span></div>
       <div class="proy-row"><span>Rentabilidad</span><span>0%</span></div>
@@ -1426,6 +1439,7 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
       <div class="proy-row"><span>Estado</span><span class="badge pos">Con retorno</span></div>
       <div class="proy-row"><span>TIR objetivo</span><span>9%</span></div>
       <div class="proy-row"><span>Cierre esperado</span><span>Q3 2027</span></div>
+      <div class="proy-row"><span>Próximo pago previsto</span><span>T4 2026 · +15,90 €</span></div>
       <div class="proy-row"><span>Cobrado bruto</span><span class="private">79,60 €</span></div>
       <div class="proy-row"><span>Cobrado real (neto)</span><span class="pos private">64,45 €</span></div>
       <div class="proy-row"><span>Rentabilidad</span><span class="pos">+4.30%</span></div>
@@ -1437,6 +1451,7 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
       <div class="proy-row"><span>Estado</span><span class="badge pos">Con retorno</span></div>
       <div class="proy-row"><span>TIR objetivo</span><span>10,5%</span></div>
       <div class="proy-row"><span>Cierre esperado</span><span>Q3 2027</span></div>
+      <div class="proy-row"><span>Próximo pago previsto</span><span>T3 2027 · +2.315 €</span></div>
       <div class="proy-row"><span>Cobrado bruto</span><span class="private">656,23 €</span></div>
       <div class="proy-row"><span>Cobrado real (neto)</span><span class="pos private">616,32 €</span></div>
       <div class="proy-row"><span>Rentabilidad</span><span class="pos">+30.82%</span></div>
@@ -1633,7 +1648,7 @@ const BASE = {
   bbva:       { inv: 21247.53,  act: 23167.68 },
   indexa:     { inv: 13850,     act: 15191.68 },
   bolsa:      { inv: 15053.80,  act: 15928.04 },
-  urbanitae:  { inv: 5500,      act: 6180.77  },
+  urbanitae:  { inv: 5500,      act: 5459.23  },
   myinvestor: { inv: 3011.6,    act: 3214.69  },
 };
 
