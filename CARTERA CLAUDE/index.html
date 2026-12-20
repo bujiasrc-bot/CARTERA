@@ -1119,6 +1119,8 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
   <div class="section-title">Inmuebles</div>
   <div class="section-sub">2 propiedades físicas en España · patrimonio inmobiliario directo</div>
 
+  <div id="inm-aviso-revision"></div>
+
   <div class="stats-row">
     <div class="stat-card" style="--accent-line:var(--accent)">
       <div class="stat-label">Total invertido</div>
@@ -2360,7 +2362,30 @@ function renderDashboard() {
 }
 
 // ── INMUEBLES ───────────────────────────────────────────────────────────────
+// Aviso de revisión anual de renta (aniversario del contrato, día/mes)
+const REVISION_RENTA = [
+  { piso: 'Mesías', dia: 15, mes: 2, renta: 500, nota: 'Cláusula IGC (INE); tope legal IRAV. Comunicar por escrito al inquilino antes del aniversario.' }
+];
+function renderAvisoRevision() {
+  const el = document.getElementById('inm-aviso-revision');
+  if (!el) return;
+  const hoy = new Date(); hoy.setHours(0,0,0,0);
+  el.innerHTML = REVISION_RENTA.map(r => {
+    let f = new Date(hoy.getFullYear(), r.mes - 1, r.dia);
+    if (f < hoy) f = new Date(hoy.getFullYear() + 1, r.mes - 1, r.dia);
+    const dias = Math.round((f - hoy) / 86400000);
+    const cerca = dias <= 60;
+    const fechaTxt = `${r.dia}/${String(r.mes).padStart(2,'0')}/${f.getFullYear()}`;
+    const color = cerca ? 'var(--yellow)' : 'var(--muted)';
+    return `<div class="chart-card" style="margin-bottom:16px;border-left:3px solid ${color}">
+      <div style="font-size:14px;font-weight:700;color:${cerca ? 'var(--yellow)' : 'inherit'}">${cerca ? '⚠️ ' : '📅 '}Revisión de renta ${r.piso}: ${fechaTxt} (${dias === 0 ? 'hoy' : 'en ' + dias + ' días'})</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:4px">Renta actual ${r.renta} €/mes. ${r.nota}</div>
+    </div>`;
+  }).join('');
+}
+
 function renderInmuebles() {
+  renderAvisoRevision();
   const inv = BASE.inmuebles.inv, act = state.inmuebles;
   const g = act - inv;
   document.getElementById('inm-inv').innerHTML  = `<span class="private">${fmt(inv)}</span>`;
