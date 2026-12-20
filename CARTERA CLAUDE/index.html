@@ -1151,12 +1151,12 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
           <div class="cf-amount pos euro-val"><span class="private">+445 €/mes</span></div>
         </div>
         <div class="cashflow-row">
-          <div><div class="cf-name">🏠 Mesías</div><div class="cf-detail"><span class="private">Ingresos 500€ · Gastos 63€</span></div></div>
-          <div class="cf-amount pos euro-val"><span class="private">+437 €/mes</span></div>
+          <div><div class="cf-name">🏠 Mesías</div><div class="cf-detail"><span class="private">Ingresos 500€ · Gastos 90€</span></div></div>
+          <div class="cf-amount pos euro-val"><span class="private">+410 €/mes</span></div>
         </div>
         <div class="cashflow-row">
           <div><div class="cf-name" style="color:var(--accent)">TOTAL NETO</div></div>
-          <div class="cf-amount euro-val" style="color:var(--accent);font-size:20px"><span class="private">+882 €/mes</span></div>
+          <div class="cf-amount euro-val" style="color:var(--accent);font-size:20px"><span class="private">+855 €/mes</span></div>
         </div>
       </div>
     </div>
@@ -4393,7 +4393,7 @@ function renderEfectivo() {
 // Inmueble config
 const INMUEBLES_CONFIG = {
   galdos:  { coste: 81350,  rentaDia: 1,  rentaNeta: 444, nombre: 'Galdós'  },
-  mesias:  { coste: 81880,  rentaDia: 20, rentaNeta: 437, nombre: 'Mesías'  },
+  mesias:  { coste: 81880,  rentaDia: 20, rentaNeta: 410, nombre: 'Mesías'  },
 };
 
 // Storage keys
@@ -4927,18 +4927,22 @@ function showDatosSaved(msg) {
   // GALDÓS: nov 2023 → jun 2026 (31 meses)
   // Nov2023-Mar2026 = 28 meses × 430€ neto (500-70)
   // Abr-Jun 2026 = 3 meses × 445€ neto (515-70)
+  // (se genera hasta el mes anterior al actual; el mes en curso lo añade checkAutoRentas)
+  const hoyG = new Date();
   let gy = 2023, gm = 10; // nov 2023
-  for (let i = 0; i < 31; i++) {
+  while (gy < hoyG.getFullYear() || (gy === hoyG.getFullYear() && gm < hoyG.getMonth())) {
     const isNuevoInquilino = (gy === 2026 && gm >= 3);
     const neto = isNuevoInquilino ? 445 : 430;
     rentas.push({ key:'galdos', month:gm, year:gy, importe:neto, nombre:'Galdós', auto:false, fecha:`1/${gm+1}/${gy}` });
     gm++; if (gm > 11) { gm = 0; gy++; }
   }
 
-  // MESÍAS: sep 2024 → may 2026 (21 meses)
-  let my = 2024, mm = 8; // sep 2024
-  for (let i = 0; i < 21; i++) {
-    rentas.push({ key:'mesias', month:mm, year:my, importe:437, nombre:'Mesías', auto:false, fecha:`20/${mm+1}/${my}` });
+  // MESÍAS: feb 2025 (inicio del contrato) → mes anterior al actual
+  // Neto = 500€ renta − 90€/mes de gastos (1.077€/año) = 410€
+  const hoy = new Date();
+  let my = 2025, mm = 1; // feb 2025
+  while (my < hoy.getFullYear() || (my === hoy.getFullYear() && mm < hoy.getMonth())) {
+    rentas.push({ key:'mesias', month:mm, year:my, importe:410, nombre:'Mesías', auto:false, fecha:`20/${mm+1}/${my}` });
     mm++; if (mm > 11) { mm = 0; my++; }
   }
 
