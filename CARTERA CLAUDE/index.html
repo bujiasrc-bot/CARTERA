@@ -1006,7 +1006,7 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
     </div>
     <div style="margin-top:22px;padding-top:16px;border-top:1px solid rgba(255,255,255,0.08)">
       <div style="font-weight:600;margin-bottom:4px">Aportaciones con fecha</div>
-      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Se usan para calcular la rentabilidad anualizada real (TIR). Lo que falte hasta el "Total invertido" se considera aportado en la fecha de la primera aportación. No modifican el Total invertido: ponlo ya con las aportaciones incluidas.</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:10px">Se usan para calcular la rentabilidad anualizada real (TIR). Lo que falte hasta el "Total invertido" se considera aportado en la fecha de la primera aportación. Al añadir una aportación se suma sola al "Total invertido": no la sumes tú a mano.</div>
       <div class="datos-grid">
         <div class="datos-field"><label>Fecha</label><input type="date" id="d-indexa-ap-fecha" /></div>
         <div class="datos-field"><label>Importe (€)</label><input type="number" id="d-indexa-ap-imp" placeholder="ej: 3900" step="0.01" /></div>
@@ -3964,17 +3964,28 @@ function addIndexaAportacion() {
   const importe = parseFloat(document.getElementById('d-indexa-ap-imp').value);
   if (!fecha || isNaN(importe) || importe <= 0) { showDatosSaved('Indica fecha e importe'); return; }
   if (!Array.isArray(state.indexa_aport)) state.indexa_aport = [];
-  state.indexa_aport.push({ fecha, importe });
-  saveState(); renderAll(); renderIndexaAportDatos();
+  // sumada: esta aportación se ha añadido al Total invertido (al borrarla se resta)
+  state.indexa_inv = Math.round((invFor('indexa') + importe) * 100) / 100;
+  state.indexa_aport.push({ fecha, importe, sumada: true });
+  saveState(); renderAll(); renderIndexaAportDatos(); refreshIndexaInvDatos();
   document.getElementById('d-indexa-ap-imp').value = '';
-  showDatosSaved('Aportación añadida ✓');
+  showDatosSaved('Aportación añadida y sumada al total ✓');
+}
+// Sin esto, "Guardar Indexa" volvería a grabar el total antiguo que quedó en la casilla
+function refreshIndexaInvDatos() {
+  const el = document.getElementById('d-indexa-inv'); if (!el) return;
+  el.value = invFor('indexa');
+  renderDatosSimpleResult('indexa', 'd-idx-result', state.indexa || BASE.indexa.act, invFor('indexa'));
 }
 function delIndexaAportacion(i) {
   const aps = indexaAportaciones();
   const a = aps[i]; if (!a) return;
   const idx = state.indexa_aport.findIndex(x => x.fecha === a.fecha && x.importe === a.importe);
-  if (idx >= 0) state.indexa_aport.splice(idx, 1);
-  saveState(); renderAll(); renderIndexaAportDatos();
+  if (idx >= 0) {
+    if (state.indexa_aport[idx].sumada) state.indexa_inv = Math.round((invFor('indexa') - a.importe) * 100) / 100;
+    state.indexa_aport.splice(idx, 1);
+  }
+  saveState(); renderAll(); renderIndexaAportDatos(); refreshIndexaInvDatos();
 }
 function renderIndexaAportDatos() {
   const el = document.getElementById('d-indexa-ap-list'); if (!el) return;
@@ -4670,6 +4681,8 @@ function initDatosPage() {
   if (idx)      idx.value      = state.indexa       || 15191.68;
   if (idxInv)   idxInv.value   = invFor('indexa');
   if (idxFecha) idxFecha.value = state.indexa_fecha || '';
+  const idxApFecha = document.getElementById('d-indexa-ap-fecha');
+  if (idxApFecha && !idxApFecha.value) idxApFecha.value = new Date().toISOString().slice(0, 10);
   renderIndexaAportDatos();
   if (bbva)   bbva.value   = state.bbva       || 23167.68;
   if (myin)   myin.value   = state.myinvestor || 3214.69;
