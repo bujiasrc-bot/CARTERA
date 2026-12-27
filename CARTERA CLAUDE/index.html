@@ -1028,6 +1028,10 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
         <label>Valor actual total</label>
         <input type="number" id="d-bbva" placeholder="ej: 23167.68" step="0.01" />
       </div>
+      <div class="datos-field">
+        <label>Ganancias desde el inicio (la cifra de BBVA)</label>
+        <input type="number" id="d-bbva-gan" placeholder="ej: 2878.08" step="0.01" />
+      </div>
     </div>
     <div class="datos-result" id="d-bbva-result"></div>
     <div style="margin-top:14px">
@@ -2225,6 +2229,8 @@ function rentAnualFor(k) {
 // gain/rent para plataformas normales (BASE) o bestinver
 function gainFor(k) {
   if (k === 'bestinver') return bestActual(state) - bestInvTotal();
+  // BBVA: si se ha copiado en Datos la ganancia que da el banco, manda esa cifra
+  if (k === 'bbva' && typeof state.bbva_gan === 'number') return state.bbva_gan;
   return state[k] - invFor(k);
 }
 function rentFor(k) {
@@ -2283,7 +2289,7 @@ function renderDashboard() {
   const allKeys = [...Object.keys(BASE), 'bestinver'];
   const totalInv = allKeys.reduce((s, k) => s + invFor(k), 0);
   const totalAct = allKeys.reduce((s, k) => s + actFor(k), 0);
-  const totalGain = totalAct - totalInv;
+  const totalGain = allKeys.reduce((s, k) => s + gainFor(k), 0);
   const totalRent = totalGain / totalInv;
 
   // KPIs
@@ -4071,7 +4077,7 @@ function renderUrbanitae() {
 // ── BBVA ─────────────────────────────────────────────────────────────────────
 function renderBBVA() {
   const inv = BASE.bbva.inv, act = state.bbva;
-  const g = act - inv;
+  const g = gainFor('bbva');
   document.getElementById('bbva-inv').innerHTML  = `<span class="private">${fmt(inv)}</span>`;
   document.getElementById('bbva-act').innerHTML  = `<span class="private">${fmt(act)}</span>`;
   document.getElementById('bbva-gan').innerHTML  = `<span class="private">${(g >= 0 ? '+' : '')}${fmt(g)}</span>`;
@@ -4685,6 +4691,9 @@ function initDatosPage() {
   if (idxApFecha && !idxApFecha.value) idxApFecha.value = new Date().toISOString().slice(0, 10);
   renderIndexaAportDatos();
   if (bbva)   bbva.value   = state.bbva       || 23167.68;
+  const bbvaGan = document.getElementById('d-bbva-gan');
+  bbvaGan.value = typeof state.bbva_gan === 'number' ? state.bbva_gan : '';
+  bbvaGan.oninput = () => renderDatosSimpleResult('bbva-pp', 'd-bbva-result', parseFloat(document.getElementById('d-bbva').value)||0, 21247.53);
   if (myin)   myin.value   = state.myinvestor || 3214.69;
   if (myinInv) myinInv.value = invFor('myinvestor');
   renderDatosSimpleResult('indexa',    'd-idx-result',  state.indexa     || 15191.68, invFor('indexa'));
@@ -4900,7 +4909,8 @@ function renderDatosBolsaResult() {
 
 // ── Render resultado simple (Indexa, BBVA, MyInvestor)
 function renderDatosSimpleResult(label, resultId, act, inv) {
-  const g = act - inv;
+  const gBanco = label.startsWith('bbva') ? parseFloat(document.getElementById('d-bbva-gan').value) : NaN;
+  const g = isNaN(gBanco) ? act - inv : gBanco;
   const el = document.getElementById(resultId);
   if (!el) return;
   el.innerHTML = `
@@ -5045,6 +5055,12 @@ function saveDatosSimple(stateKey, inputId, resultId, invInputId, fechaInputId) 
   }
   const val = parseFloat(document.getElementById(inputId).value);
   if (!isNaN(val) && val > 0) { state[stateKey] = val; changed = true; }
+  if (stateKey === 'bbva') {
+    // Casilla vacía = volver a calcular la ganancia como valor − aportado
+    const gan = parseFloat(document.getElementById('d-bbva-gan').value);
+    if (isNaN(gan)) delete state.bbva_gan; else state.bbva_gan = gan;
+    changed = true;
+  }
 
   if (!changed) return;
   saveState();
