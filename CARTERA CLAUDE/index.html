@@ -1518,7 +1518,7 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
       <div class="stat-value pos" id="bbva-act"><span class="private">23.168 €</span></div>
     </div>
     <div class="stat-card" style="--accent-line:var(--yellow)">
-      <div class="stat-label">Ganancia</div>
+      <div class="stat-label">Ganancia total (desde inicio)</div>
       <div class="stat-value pos" id="bbva-gan"><span class="private">+1.920 €</span></div>
     </div>
     <div class="stat-card" style="--accent-line:var(--blue)">
@@ -1534,6 +1534,15 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
       <div class="stat-label" id="bbva-rent-year-label">Rentabilidad este año</div>
       <div class="stat-value" id="bbva-rent-year">—</div>
       <div style="font-size:11px;color:var(--muted);margin-top:4px" id="bbva-rent-year-nota"></div>
+    </div>
+    <div class="stat-card" style="--accent-line:var(--yellow)">
+      <div class="stat-label" id="bbva-gan-year-label">Ganancia este año</div>
+      <div class="stat-value" id="bbva-gan-year">—</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:4px" id="bbva-gan-year-nota"></div>
+    </div>
+    <div class="stat-card" style="--accent-line:var(--yellow)">
+      <div class="stat-label">Ganancia por años</div>
+      <div id="bbva-gan-anios" style="font-size:14px;font-weight:600;line-height:1.7;margin-top:6px">—</div>
     </div>
   </div>
 
@@ -4142,6 +4151,37 @@ function renderBBVA() {
     }
   }
 
+  // Ganancia en €: del año en curso y de cada año cerrado.
+  // state.bbva_gan_cierre = { '2025': ganancia acumulada a 31/12/2025, ... }
+  const gcEl = document.getElementById('bbva-gan-year');
+  if (gcEl) {
+    const anio = new Date().getFullYear();
+    const cierre = Object.assign({}, state.bbva_gan_cierre || {});
+    if (typeof cierre[anio - 1] !== 'number' && typeof state.bbva_gan_ini === 'number') cierre[anio - 1] = state.bbva_gan_ini;
+    const signo = v => (v >= 0 ? '+' : '') + fmt(v);
+    document.getElementById('bbva-gan-year-label').textContent = 'Ganancia ' + anio;
+    const gNota = document.getElementById('bbva-gan-year-nota');
+    if (typeof cierre[anio - 1] !== 'number') {
+      gcEl.textContent = '—'; gcEl.className = 'stat-value';
+      gNota.textContent = `Indica la ganancia a 31/12/${anio - 1} en Datos`;
+    } else {
+      const gy = g - cierre[anio - 1];
+      gcEl.innerHTML = `<span class="private">${signo(gy)}</span>`; gcEl.className = 'stat-value ' + cls(gy);
+      gNota.textContent = `En lo que va de año (desde 31/12/${anio - 1})`;
+    }
+    const años = Object.keys(cierre).map(Number).filter(y => y < anio && typeof cierre[y] === 'number').sort((a, b) => a - b);
+    const listEl = document.getElementById('bbva-gan-anios');
+    const filas = años.map(y => {
+      const gy = cierre[y] - (typeof cierre[y - 1] === 'number' ? cierre[y - 1] : 0);
+      return `<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:var(--muted)">${y}</span><span class="private ${cls(gy)}">${signo(gy)}</span></div>`;
+    });
+    if (typeof cierre[anio - 1] === 'number') {
+      const gy = g - cierre[anio - 1];
+      filas.push(`<div style="display:flex;justify-content:space-between;gap:16px"><span style="color:var(--muted)">${anio} (en curso)</span><span class="private ${cls(gy)}">${signo(gy)}</span></div>`);
+    }
+    listEl.innerHTML = filas.length ? filas.join('') : '<span style="color:var(--muted);font-size:12px;font-weight:400">Indica la ganancia a 31/12 en Datos</span>';
+  }
+
   makeChart('chart-bbva-compare', 'bar', {
     labels: ['BBVA PP 2040'],
     datasets: [
@@ -5133,6 +5173,10 @@ function saveDatosSimple(stateKey, inputId, resultId, invInputId, fechaInputId) 
     const ini = parseFloat(document.getElementById('d-bbva-ini').value);
     delete state.bbva_ini; // clave antigua (valor a 31/12), ya no se usa
     if (isNaN(ini)) delete state.bbva_gan_ini; else state.bbva_gan_ini = ini;
+    // Histórico de cierres anuales: así, al cambiar de año, el año anterior no se pierde
+    const anioCierre = new Date().getFullYear() - 1;
+    if (!state.bbva_gan_cierre) state.bbva_gan_cierre = {};
+    if (isNaN(ini)) delete state.bbva_gan_cierre[anioCierre]; else state.bbva_gan_cierre[anioCierre] = ini;
     const apAnio = parseFloat(document.getElementById('d-bbva-aport-anio').value);
     if (isNaN(apAnio)) delete state.bbva_aport_anio; else state.bbva_aport_anio = apAnio;
     changed = true;
