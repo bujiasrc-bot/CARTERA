@@ -2265,6 +2265,8 @@ function actFor(k) {
 }
 function invFor(k) {
   if (k === 'bestinver') return bestInvTotal();
+  // BBVA: el aportado real es valor actual − ganancia desde el inicio que da el banco
+  if (k === 'bbva' && typeof state.bbva_gan === 'number' && state.bbva > 0) return Math.round((state.bbva - state.bbva_gan) * 100) / 100;
   // Total invertido editable (p. ej. Indexa con aportaciones mensuales): state.<k>_inv
   const custom = state[k + '_inv'];
   if (typeof custom === 'number' && custom > 0) return custom;
@@ -4098,7 +4100,7 @@ function renderUrbanitae() {
 
 // ── BBVA ─────────────────────────────────────────────────────────────────────
 function renderBBVA() {
-  const inv = BASE.bbva.inv, act = state.bbva;
+  const inv = invFor('bbva'), act = state.bbva;
   const g = gainFor('bbva');
   document.getElementById('bbva-inv').innerHTML  = `<span class="private">${fmt(inv)}</span>`;
   document.getElementById('bbva-act').innerHTML  = `<span class="private">${fmt(act)}</span>`;
@@ -4756,11 +4758,17 @@ function initDatosPage() {
   if (bbvaIni) bbvaIni.value = typeof state.bbva_gan_ini === 'number' ? state.bbva_gan_ini : '';
   const bbvaAp = document.getElementById('d-bbva-aport-anio');
   if (bbvaAp) bbvaAp.value = typeof state.bbva_aport_anio === 'number' ? state.bbva_aport_anio : '';
-  bbvaGan.oninput = () => renderDatosSimpleResult('bbva-pp', 'd-bbva-result', parseFloat(document.getElementById('d-bbva').value)||0, 21247.53);
+  // Aportado según lo escrito en las casillas: valor − ganancia del banco (si no hay ganancia, el guardado)
+  const bbvaInvDatos = () => {
+    const v = parseFloat(document.getElementById('d-bbva').value) || 0;
+    const gn = parseFloat(document.getElementById('d-bbva-gan').value);
+    return !isNaN(gn) && v > 0 ? v - gn : (BASE.bbva.inv);
+  };
+  bbvaGan.oninput = () => renderDatosSimpleResult('bbva-pp', 'd-bbva-result', parseFloat(document.getElementById('d-bbva').value)||0, bbvaInvDatos());
   if (myin)   myin.value   = state.myinvestor || 3214.69;
   if (myinInv) myinInv.value = invFor('myinvestor');
   renderDatosSimpleResult('indexa',    'd-idx-result',  state.indexa     || 15191.68, invFor('indexa'));
-  renderDatosSimpleResult('bbva-pp',   'd-bbva-result', state.bbva       || 23167.68, 21247.53);
+  renderDatosSimpleResult('bbva-pp',   'd-bbva-result', state.bbva       || 23167.68, invFor('bbva'));
   renderDatosSimpleResult('myinvestor','d-my-result',   state.myinvestor || 3214.69,  invFor('myinvestor'));
 
   // Live previews on input change
@@ -4777,7 +4785,7 @@ function initDatosPage() {
       parseFloat(document.getElementById('d-indexa-inv').value) || BASE.indexa.inv);
   document.getElementById('d-indexa').addEventListener('input', idxRefresh);
   document.getElementById('d-indexa-inv').addEventListener('input', idxRefresh);
-  document.getElementById('d-bbva').addEventListener('input',      () => renderDatosSimpleResult('bbva-pp',   'd-bbva-result', parseFloat(document.getElementById('d-bbva').value)||0,   21247.53));
+  document.getElementById('d-bbva').addEventListener('input',      () => renderDatosSimpleResult('bbva-pp',   'd-bbva-result', parseFloat(document.getElementById('d-bbva').value)||0,   bbvaInvDatos()));
   const myinRefresh = () => renderDatosSimpleResult('myinvestor', 'd-my-result',
       parseFloat(document.getElementById('d-myinvestor').value) || 0,
       parseFloat(document.getElementById('d-myinvestor-inv').value) || BASE.myinvestor.inv);
@@ -5133,7 +5141,8 @@ function saveDatosSimple(stateKey, inputId, resultId, invInputId, fechaInputId) 
   if (!changed) return;
   saveState();
   renderAll();
-  const inv = (typeof state[stateKey + '_inv'] === 'number' && state[stateKey + '_inv'] > 0)
+  const inv = stateKey === 'bbva' ? invFor('bbva')
+            : (typeof state[stateKey + '_inv'] === 'number' && state[stateKey + '_inv'] > 0)
             ? state[stateKey + '_inv'] : (invMap[stateKey] || 0);
   const act = (typeof state[stateKey] === 'number') ? state[stateKey] : 0;
   renderDatosSimpleResult(stateKey, resultId, act, inv);
