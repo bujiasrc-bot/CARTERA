@@ -1037,8 +1037,8 @@ body.privacy .donut-center .big { filter: blur(6px); user-select:none; }
         <input type="date" id="d-bbva-fecha" />
       </div>
       <div class="datos-field">
-        <label>Valor del plan a 31/12 del año anterior (para la rentabilidad del año)</label>
-        <input type="number" id="d-bbva-ini" placeholder="ej: 20500.00" step="0.01" />
+        <label>Ganancia desde el inicio a 31/12 del año anterior (para la rentabilidad del año)</label>
+        <input type="number" id="d-bbva-ini" placeholder="ej: 1459.13" step="0.01" />
       </div>
       <div class="datos-field">
         <label>Aportado en lo que va de año (opcional)</label>
@@ -4121,18 +4121,20 @@ function renderBBVA() {
     }
   }
 
-  // Rentabilidad del año en curso: (valor actual − valor a 31/12 − aportaciones del año) / (valor a 31/12 + media de aportaciones)
+  // Rentabilidad del año en curso
   const yEl = document.getElementById('bbva-rent-year');
   if (yEl) {
     const anio = new Date().getFullYear();
-    const ini = state.bbva_ini, ap = state.bbva_aport_anio || 0;
+    const gIni = state.bbva_gan_ini, ap = state.bbva_aport_anio || 0;
     document.getElementById('bbva-rent-year-label').textContent = 'Rentabilidad ' + anio;
     const yNota = document.getElementById('bbva-rent-year-nota');
-    if (typeof ini !== 'number' || ini <= 0) {
+    if (typeof gIni !== 'number') {
       yEl.textContent = '—'; yEl.className = 'stat-value';
-      yNota.textContent = `Indica el valor a 31/12/${anio - 1} en Datos`;
+      yNota.textContent = `Indica la ganancia a 31/12/${anio - 1} en Datos`;
     } else {
-      const r = (act - ini - ap) / (ini + ap / 2);
+      // Ganancia del año (ganancia actual − ganancia a 31/12) sobre el capital de partida (aportado previo + ganancia previa + media de aportaciones del año)
+      const base = (inv - ap) + gIni + ap / 2;
+      const r = base > 0 ? (g - gIni) / base : 0;
       yEl.textContent = fmtPct(r); yEl.className = 'stat-value ' + cls(r);
       yNota.textContent = `Desde 31/12/${anio - 1}` + (ap ? ' (descontadas aportaciones)' : '') + ' · aprox.';
     }
@@ -4751,7 +4753,7 @@ function initDatosPage() {
   const bbvaFecha = document.getElementById('d-bbva-fecha');
   if (bbvaFecha) bbvaFecha.value = state.bbva_fecha || '';
   const bbvaIni = document.getElementById('d-bbva-ini');
-  if (bbvaIni) bbvaIni.value = typeof state.bbva_ini === 'number' ? state.bbva_ini : '';
+  if (bbvaIni) bbvaIni.value = typeof state.bbva_gan_ini === 'number' ? state.bbva_gan_ini : '';
   const bbvaAp = document.getElementById('d-bbva-aport-anio');
   if (bbvaAp) bbvaAp.value = typeof state.bbva_aport_anio === 'number' ? state.bbva_aport_anio : '';
   bbvaGan.oninput = () => renderDatosSimpleResult('bbva-pp', 'd-bbva-result', parseFloat(document.getElementById('d-bbva').value)||0, 21247.53);
@@ -5121,7 +5123,8 @@ function saveDatosSimple(stateKey, inputId, resultId, invInputId, fechaInputId) 
     const gan = parseFloat(document.getElementById('d-bbva-gan').value);
     if (isNaN(gan)) delete state.bbva_gan; else state.bbva_gan = gan;
     const ini = parseFloat(document.getElementById('d-bbva-ini').value);
-    if (isNaN(ini)) delete state.bbva_ini; else state.bbva_ini = ini;
+    delete state.bbva_ini; // clave antigua (valor a 31/12), ya no se usa
+    if (isNaN(ini)) delete state.bbva_gan_ini; else state.bbva_gan_ini = ini;
     const apAnio = parseFloat(document.getElementById('d-bbva-aport-anio').value);
     if (isNaN(apAnio)) delete state.bbva_aport_anio; else state.bbva_aport_anio = apAnio;
     changed = true;
